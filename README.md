@@ -1,2 +1,2 @@
-# digi-inventory.github.io
+# Inventory System
 Final Project HCI 301
