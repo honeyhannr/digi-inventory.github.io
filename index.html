@@ -1,0 +1,815 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warehouse Management System</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+header {
+    background: #1e3a8a;
+    color: white;
+    padding: 18px 25px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+header h2 { margin: 0; }
+
+nav {
+    background: #1e40af;
+    padding: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 5px;
+    background: #2563eb;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover { opacity: .85; }
+
+nav button {
+    background: #1e3a8a;
+}
+
+nav button.active {
+    background: white;
+    color: #1e40af;
+}
+
+.logout { background: #dc2626; }
+
+main { padding: 25px; }
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+    gap: 15px;
+    margin: 20px 0;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 9px;
+    box-shadow: 0 2px 5px #00000010;
+}
+
+.card h3 {
+    color: #64748b;
+    font-size: 14px;
+    margin-top: 0;
+}
+
+.card h1 {
+    font-size: 30px;
+    margin-bottom: 0;
+}
+
+.panel {
+    background: white;
+    padding: 20px;
+    border-radius: 9px;
+    margin-top: 20px;
+    overflow-x: auto;
+}
+
+input, select {
+    padding: 10px;
+    margin: 5px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    max-width: 100%;
+}
+
+table {
+    width: 100%;
+    background: white;
+    border-collapse: collapse;
+    margin-top: 15px;
+    min-width: 450px;
+}
+
+th, td {
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    text-align: left;
+}
+
+th { background: #dbeafe; }
+
+.low { color: #dc2626; font-weight: bold; }
+.good { color: #16a34a; font-weight: bold; }
+
+.hidden { display: none !important; }
+
+.login {
+    background: white;
+    max-width: 350px;
+    margin: 100px auto;
+    padding: 25px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 4px 15px #00000015;
+}
+
+.login input { width: 90%; }
+
+.form-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+.danger { background: #dc2626; }
+
+#message { color: red; }
+
+@media(max-width:600px) {
+    main { padding: 12px; }
+    header { padding: 15px; }
+    header h2 { font-size: 17px; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="login">
+    <h2>Warehouse Login</h2>
+    <p>Sign in to access your warehouse system.</p>
+
+    <input id="username" placeholder="Username">
+    <input id="password" type="password" placeholder="Password">
+
+    <button onclick="login()" style="width:90%">
+        Log In
+    </button>
+
+    <p id="message"></p>
+</div>
+
+<!-- MAIN APPLICATION -->
+<div id="app" class="hidden">
+
+<header>
+    <h2>Warehouse Management System</h2>
+    <button class="logout" onclick="logout()">Logout</button>
+</header>
+
+<nav>
+    <button onclick="showPage('Dashboard')" id="nav-Dashboard">Dashboard</button>
+    <button onclick="showPage('Inventory')" id="nav-Inventory">Inventory</button>
+    <button onclick="showPage('Receiving')" id="nav-Receiving">Receiving</button>
+    <button onclick="showPage('Orders')" id="nav-Orders">Orders</button>
+    <button onclick="showPage('Movements')" id="nav-Movements">Stock Movements</button>
+    <button onclick="showPage('Reports')" id="nav-Reports">Reports</button>
+    <button onclick="showPage('Notifications')" id="nav-Notifications">Notifications</button>
+</nav>
+
+<main id="content"></main>
+
+</div>
+
+<script>
+
+// ===============================
+// DATA STORAGE
+// ===============================
+
+function loadData(key, fallback) {
+    try {
+        const value = localStorage.getItem(key);
+        return value ? JSON.parse(value) : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+let products = loadData("products", [
+    {name:"Laptop", stock:20},
+    {name:"Keyboard", stock:35},
+    {name:"Mouse", stock:8}
+]);
+
+let orders = loadData("orders", []);
+let movements = loadData("movements", []);
+
+function saveData() {
+    localStorage.setItem("products", JSON.stringify(products));
+    localStorage.setItem("orders", JSON.stringify(orders));
+    localStorage.setItem("movements", JSON.stringify(movements));
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&":"&amp;",
+        "<":"&lt;",
+        ">":"&gt;",
+        '"':"&quot;",
+        "'":"&#39;"
+    })[char]);
+}
+
+// ===============================
+// LOGIN
+// ===============================
+
+const validUsername = "admin";
+const validPassword = "admin123";
+
+function login() {
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+
+    if (username === validUsername && password === validPassword) {
+
+        document.getElementById("login").classList.add("hidden");
+        document.getElementById("app").classList.remove("hidden");
+
+        document.getElementById("message").textContent = "";
+
+        showPage("Dashboard");
+
+    } else {
+        document.getElementById("message").textContent =
+            "Invalid username or password!";
+    }
+}
+
+function logout() {
+    document.getElementById("app").classList.add("hidden");
+    document.getElementById("login").classList.remove("hidden");
+
+    document.getElementById("username").value = "";
+    document.getElementById("password").value = "";
+    document.getElementById("message").textContent = "";
+}
+
+// ===============================
+// PAGE NAVIGATION
+// ===============================
+
+function showPage(page) {
+
+    document.querySelectorAll("nav button").forEach(button => {
+        button.classList.remove("active");
+    });
+
+    const activeButton = document.getElementById("nav-" + page);
+    if (activeButton) activeButton.classList.add("active");
+
+    const content = document.getElementById("content");
+
+    switch(page) {
+        case "Dashboard":
+            renderDashboard();
+            break;
+
+        case "Inventory":
+            renderInventory();
+            break;
+
+        case "Receiving":
+            renderReceiving();
+            break;
+
+        case "Orders":
+            renderOrders();
+            break;
+
+        case "Movements":
+            renderMovements();
+            break;
+
+        case "Reports":
+            renderReports();
+            break;
+
+        case "Notifications":
+            renderNotifications();
+            break;
+
+        default:
+            content.innerHTML = "<h2>Page not found</h2>";
+    }
+}
+
+// ===============================
+// DASHBOARD
+// ===============================
+
+function renderDashboard() {
+
+    const totalProducts = products.length;
+
+    const totalStock = products.reduce(
+        (sum, product) => sum + Number(product.stock), 0
+    );
+
+    const lowStock = products.filter(
+        product => product.stock <= 10
+    ).length;
+
+    const pendingOrders = orders.filter(
+        order => order.status === "Pending"
+    ).length;
+
+    document.getElementById("content").innerHTML = `
+        <h2>Dashboard Overview</h2>
+        <p>Welcome to your Warehouse Management System.</p>
+
+        <div class="cards">
+
+            <div class="card">
+                <h3>Total Products</h3>
+                <h1>${totalProducts}</h1>
+            </div>
+
+            <div class="card">
+                <h3>Total Stock Units</h3>
+                <h1>${totalStock}</h1>
+            </div>
+
+            <div class="card">
+                <h3>Low Stock Items</h3>
+                <h1 class="low">${lowStock}</h1>
+            </div>
+
+            <div class="card">
+                <h3>Pending Orders</h3>
+                <h1>${pendingOrders}</h1>
+            </div>
+
+        </div>
+
+        <div class="panel">
+            <h3>Recent Stock Movements</h3>
+            ${movementTable(movements.slice(-5).reverse())}
+        </div>
+
+        <div class="panel">
+            <h3>Low Stock Products</h3>
+            ${productTable(products.filter(p => p.stock <= 10))}
+        </div>
+    `;
+}
+
+// ===============================
+// INVENTORY
+// ===============================
+
+function renderInventory() {
+
+    document.getElementById("content").innerHTML = `
+        <h2>Inventory Management</h2>
+
+        <div class="panel">
+            <h3>Add New Product</h3>
+
+            <div class="form-row">
+                <input id="productName" placeholder="Product name">
+                <input id="productStock" type="number"
+                    min="0" placeholder="Initial stock">
+                <button onclick="addProduct()">Add Product</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Product Inventory</h3>
+            ${productTable(products)}
+        </div>
+    `;
+}
+
+function productTable(list) {
+
+    if (!list.length) return "<p>No products found.</p>";
+
+    return `
+        <table>
+            <tr>
+                <th>Product</th>
+                <th>Stock</th>
+                <th>Status</th>
+            </tr>
+
+            ${list.map(p => `
+                <tr>
+                    <td>${escapeHTML(p.name)}</td>
+                    <td>${p.stock}</td>
+                    <td class="${p.stock <= 10 ? 'low' : 'good'}">
+                        ${p.stock <= 10 ? 'Low Stock' : 'In Stock'}
+                    </td>
+                </tr>
+            `).join("")}
+        </table>
+    `;
+}
+
+function addProduct() {
+
+    const name = document.getElementById("productName").value.trim();
+    const stock = Number(document.getElementById("productStock").value);
+
+    if (!name || !Number.isInteger(stock) || stock < 0) {
+        alert("Enter a valid product name and stock quantity.");
+        return;
+    }
+
+    if (products.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+        alert("Product already exists!");
+        return;
+    }
+
+    products.push({name, stock});
+
+    movements.push({
+        name,
+        type:"Initial Stock",
+        qty:stock,
+        date:new Date().toLocaleString()
+    });
+
+    saveData();
+    renderInventory();
+}
+
+// ===============================
+// RECEIVING
+// ===============================
+
+function renderReceiving() {
+
+    document.getElementById("content").innerHTML = `
+        <h2>Stock Receiving</h2>
+
+        <div class="panel">
+            <h3>Receive New Stock</h3>
+
+            <div class="form-row">
+                <select id="receiveProduct">
+                    <option value="">Select Product</option>
+                    ${products.map((p,i) => `
+                        <option value="${i}">${escapeHTML(p.name)}</option>
+                    `).join("")}
+                </select>
+
+                <input type="number" id="receiveQty"
+                    min="1" placeholder="Quantity">
+
+                <button onclick="receiveStock()">Receive Stock</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Current Inventory</h3>
+            ${productTable(products)}
+        </div>
+    `;
+}
+
+function receiveStock() {
+
+    const index = document.getElementById("receiveProduct").value;
+    const qty = Number(document.getElementById("receiveQty").value);
+
+    if (index === "" || !Number.isInteger(qty) || qty <= 0) {
+        alert("Select a product and enter a valid quantity!");
+        return;
+    }
+
+    const p = products[index];
+
+    p.stock += qty;
+
+    movements.push({
+        name:p.name,
+        type:"Received",
+        qty,
+        date:new Date().toLocaleString()
+    });
+
+    saveData();
+
+    alert("Stock received successfully!");
+
+    showPage("Receiving");
+}
+
+// ===============================
+// ORDERS
+// ===============================
+
+function renderOrders() {
+
+    const content = document.getElementById("content");
+
+    content.innerHTML = `
+        <h2>Order Management</h2>
+
+        <div class="panel">
+            <h3>Create New Order</h3>
+
+            <div class="form-row">
+                <select id="orderProduct">
+                    <option value="">Select Product</option>
+                    ${products.map((p,i) => `
+                        <option value="${i}">${escapeHTML(p.name)}
+                        (Stock: ${p.stock})</option>
+                    `).join("")}
+                </select>
+
+                <input type="number" id="orderQty"
+                    min="1" placeholder="Order quantity">
+
+                <button onclick="addOrder()">Create Order</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Order List</h3>
+            <div id="orderTable"></div>
+        </div>
+    `;
+
+    const table = document.getElementById("orderTable");
+
+    if (!orders.length) {
+        table.innerHTML = "<p>No orders available.</p>";
+        return;
+    }
+
+    table.innerHTML = `
+        <table>
+            <tr>
+                <th>Product</th>
+                <th>Quantity</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+
+            ${orders.map((o,i) => `
+                <tr>
+                    <td>${escapeHTML(o.name)}</td>
+                    <td>${o.qty}</td>
+                    <td>${escapeHTML(o.status)}</td>
+                    <td>
+                        ${o.status === "Pending" ?
+                        `<button onclick="pickOrder(${i})">Mark Picked</button>` :
+                        "Completed"}
+                    </td>
+                </tr>
+            `).join("")}
+        </table>
+    `;
+}
+
+function addOrder() {
+
+    const index = document.getElementById("orderProduct").value;
+    const qty = Number(document.getElementById("orderQty").value);
+
+    if (index === "" || !Number.isInteger(qty) || qty <= 0) {
+        alert("Select a product and enter a valid quantity!");
+        return;
+    }
+
+    const p = products[index];
+
+    if (qty > p.stock) {
+        alert("Not enough stock!");
+        return;
+    }
+
+    orders.push({
+        name:p.name,
+        qty,
+        status:"Pending",
+        date:new Date().toLocaleString()
+    });
+
+    saveData();
+    showPage("Orders");
+}
+
+function pickOrder(i) {
+
+    const o = orders[i];
+
+    if (!o || o.status !== "Pending") return;
+
+    const p = products.find(x => x.name === o.name);
+
+    if (!p || p.stock < o.qty) {
+        alert("Insufficient stock!");
+        return;
+    }
+
+    p.stock -= o.qty;
+    o.status = "Picked";
+
+    movements.push({
+        name:o.name,
+        type:"Order Picked",
+        qty:o.qty,
+        date:new Date().toLocaleString()
+    });
+
+    saveData();
+
+    alert("Order successfully picked!");
+
+    showPage("Orders");
+}
+
+// ===============================
+// STOCK MOVEMENTS
+// ===============================
+
+function movementTable(list) {
+
+    if (!list.length) return "<p>No stock movements recorded.</p>";
+
+    return `
+        <table>
+            <tr>
+                <th>Product</th>
+                <th>Movement Type</th>
+                <th>Quantity</th>
+                <th>Date</th>
+            </tr>
+
+            ${list.map(m => `
+                <tr>
+                    <td>${escapeHTML(m.name)}</td>
+                    <td>${escapeHTML(m.type)}</td>
+                    <td>${m.qty}</td>
+                    <td>${escapeHTML(m.date || "N/A")}</td>
+                </tr>
+            `).join("")}
+        </table>
+    `;
+}
+
+function renderMovements() {
+
+    document.getElementById("content").innerHTML = `
+        <h2>Stock Movements</h2>
+
+        <div class="panel">
+            <h3>Transaction History</h3>
+            ${movementTable(movements.slice().reverse())}
+        </div>
+    `;
+}
+
+// ===============================
+// REPORTS
+// ===============================
+
+function renderReports() {
+
+    const totalStock = products.reduce(
+        (sum,p) => sum + p.stock, 0
+    );
+
+    const pickedOrders = orders.filter(
+        o => o.status === "Picked"
+    ).length;
+
+    document.getElementById("content").innerHTML = `
+        <h2>Warehouse Reports</h2>
+
+        <div class="cards">
+
+            <div class="card">
+                <h3>Total Products</h3>
+                <h1>${products.length}</h1>
+            </div>
+
+            <div class="card">
+                <h3>Total Stock</h3>
+                <h1>${totalStock}</h1>
+            </div>
+
+            <div class="card">
+                <h3>Total Orders</h3>
+                <h1>${orders.length}</h1>
+            </div>
+
+            <div class="card">
+                <h3>Completed Orders</h3>
+                <h1>${pickedOrders}</h1>
+            </div>
+
+        </div>
+
+        <div class="panel">
+            <h3>Inventory Report</h3>
+            ${productTable(products)}
+            <button onclick="exportReport()">Export CSV</button>
+        </div>
+    `;
+}
+
+function exportReport() {
+
+    const rows = [
+        ["Product","Stock","Status"],
+        ...products.map(p => [
+            p.name,
+            p.stock,
+            p.stock <= 10 ? "Low Stock" : "In Stock"
+        ])
+    ];
+
+    const csv = rows.map(row =>
+        row.map(value =>
+            '"' + String(value).replace(/"/g, '""') + '"'
+        ).join(",")
+    ).join("\n");
+
+    const blob = new Blob([csv], {type:"text/csv"});
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "warehouse-inventory-report.csv";
+    link.click();
+
+    URL.revokeObjectURL(url);
+}
+
+// ===============================
+// NOTIFICATIONS
+// ===============================
+
+function renderNotifications() {
+
+    const lowStock = products.filter(p => p.stock <= 10);
+
+    const pending = orders.filter(o => o.status === "Pending");
+
+    document.getElementById("content").innerHTML = `
+        <h2>Notifications</h2>
+
+        <div class="panel">
+            <h3>Low Stock Alerts</h3>
+
+            ${lowStock.length ?
+                lowStock.map(p => `
+                    <p class="low">
+                        ⚠ ${escapeHTML(p.name)} has only ${p.stock} units remaining.
+                    </p>
+                `).join("") :
+                "<p>No low-stock alerts.</p>"
+            }
+        </div>
+
+        <div class="panel">
+            <h3>Pending Order Alerts</h3>
+
+            ${pending.length ?
+                pending.map(o => `
+                    <p>
+                        Order pending: ${escapeHTML(o.name)}
+                        (${o.qty} units)
+                    </p>
+                `).join("") :
+                "<p>No pending orders.</p>"
+            }
+        </div>
+    `;
+}
+
+// ===============================
+// INITIAL SAVE
+// ===============================
+
+saveData();
+
+</script>
+
+</body>
+</html>
